@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mart Inventory - Dashboard</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* Scrollbar for chat */
+    #chat-messages {
+      scrollbar-width: thin;
+      scrollbar-color: #f87171 transparent;
+    }
+    #chat-messages::-webkit-scrollbar {
+      width: 6px;
+    }
+    #chat-messages::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #chat-messages::-webkit-scrollbar-thumb {
+      background-color: #f87171;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-tr from-pink-400 via-purple-500 to-indigo-600 min-h-screen flex items-center justify-center font-sans">
+
+  <main class="max-w-7xl w-full p-6 grid grid-cols-1 md:grid-cols-[380px_1fr] gap-8 bg-white bg-opacity-90 backdrop-blur-md rounded-3xl shadow-2xl min-h-[90vh]">
+    <!-- Chatbot Panel -->
+    <section class="sticky top-6 h-[calc(100vh-3rem)] bg-gradient-to-b from-pink-300 via-pink-400 to-pink-500 rounded-3xl shadow-lg p-6 flex flex-col text-white">
+      <h2 class="text-2xl font-extrabold mb-5 drop-shadow-lg">Chatbot Assistant</h2>
+      <div id="chat-messages" class="flex-1 overflow-y-auto mb-5 space-y-2 px-2"></div>
+      <div class="flex">
+        <textarea id="chat-input" rows="1" placeholder="Ask me about low stock items..."
+          class="flex-1 resize-none rounded-3xl border-2 border-pink-200 bg-pink-100 text-pink-900 px-5 py-3 focus:outline-none focus:ring-4 focus:ring-pink-400 transition"></textarea>
+        <button id="chat-send"
+          class="ml-4 bg-white text-pink-600 font-extrabold rounded-3xl px-8 py-3 shadow-lg hover:bg-pink-50 transition duration-300"
+          aria-label="Send message">Send</button>
+      </div>
+    </section>
+
+    <!-- Analytics Dashboard -->
+    <section class="flex flex-col h-full rounded-3xl shadow-lg p-8 overflow-auto bg-gradient-to-tr from-indigo-400 via-purple-500 to-indigo-600 text-white">
+      <h2 class="text-3xl font-extrabold mb-8 drop-shadow-lg">Analytics Dashboard</h2>
+
+      <!-- Table -->
+      <div class="overflow-x-auto mb-10 rounded-2xl bg-white bg-opacity-20 shadow-inner">
+        <table id="inventory-table" class="min-w-full border-collapse rounded-2xl overflow-hidden">
+          <thead class="bg-pink-400 bg-opacity-70">
+            <tr>
+              <th class="text-left px-6 py-4 font-semibold">Item</th>
+              <th class="text-left px-6 py-4 font-semibold">Category</th>
+              <th class="text-left px-6 py-4 font-semibold">Stock Left</th>
+              <th class="text-left px-6 py-4 font-semibold">Threshold</th>
+              <th class="text-left px-6 py-4 font-semibold">Status</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 flex-1 min-h-[350px]">
+        <!-- Bar Chart -->
+        <div class="bg-white bg-opacity-30 rounded-3xl p-6 shadow-inner flex flex-col text-pink-900">
+          <h3 class="text-xl font-extrabold mb-4 drop-shadow-md">Stock vs Threshold</h3>
+          <canvas id="bar-chart" class="flex-1 rounded-xl"></canvas>
+        </div>
+
+        <!-- Pie Chart -->
+        <div class="bg-white bg-opacity-30 rounded-3xl p-6 shadow-inner flex flex-col text-pink-900">
+          <h3 class="text-xl font-extrabold mb-4 drop-shadow-md">Low Stock Items by Category</h3>
+          <canvas id="pie-chart" class="flex-1 rounded-xl"></canvas>
+        </div>
+
+        <!-- Line Chart -->
+        <div class="bg-white bg-opacity-30 rounded-3xl p-6 shadow-inner flex flex-col text-pink-900">
+          <h3 class="text-xl font-extrabold mb-4 drop-shadow-md">Stock Trend (Avg Last 7 Days)</h3>
+          <canvas id="line-chart" class="flex-1 rounded-xl"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Dummy inventory data
+    const inventoryData = [
+      { item: "Rice 5kg", category: "Grocery", stock: 12, threshold: 30 },
+      { item: "Soap Pack", category: "Household", stock: 5, threshold: 20 },
+      { item: "Milk 1L", category: "Dairy", stock: 18, threshold: 25 }
+    ];
+
+    // Category colors for pie chart
+    const categoryColors = {
+      Grocery: "#ec4899", // pink-500
+      Household: "#fbbf24", // yellow-400
+      Dairy: "#3b82f6", // blue-500
+      Other: "#a78bfa" // purple-400
+    };
+
+    // Elements for chatbot and dashboard
+    const chatMessages = document.getElementById("chat-messages");
+    const chatInput = document.getElementById("chat-input");
+    const chatSend = document.getElementById("chat-send");
+    const inventoryTableBody = document.querySelector("#inventory-table tbody");
+
+    // Chart instances
+    let barChart, pieChart, lineChart;
+
+    // Utility: create chat bubble
+    function createChatBubble(from, text, visual) {
+      const wrapper = document.createElement("div");
+      wrapper.className = `flex ${from === "user" ? "justify-end" : "justify-start"} mb-3 px-2`;
+
+      const bubble = document.createElement("div");
+      bubble.className = `max-w-xs md:max-w-sm px-4 py-3 rounded-3xl shadow-md ${
+        from === "user"
+          ? "bg-pink-600 text-white rounded-br-none"
+          : "bg-white bg-opacity-80 text-pink-900 rounded-bl-none"
+      }`;
+
+      if (text) {
+        const p = document.createElement("p");
+        p.style.whiteSpace = "pre-wrap";
+        p.textContent = text;
+        bubble.appendChild(p);
+      }
+      if (visual) {
+        const div = document.createElement("div");
+        div.className = "mt-2 text-sm";
+        if (visual instanceof HTMLElement) {
+          div.appendChild(visual);
+        } else {
+          div.innerHTML = visual;
+        }
+        bubble.appendChild(div);
+      }
+
+      wrapper.appendChild(bubble);
+      return wrapper;
+    }
+
+    // Scroll chat to bottom
+    function scrollChatToBottom() {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    // Chatbot logic
+    function getBotResponse(userText) {
+      const text = userText.toLowerCase();
+
+      if (
+        text.includes("low stock") ||
+        text.includes("low stock items") ||
+        text.includes("show me low stock")
+      ) {
+        const lowStockItems = inventoryData.filter(i => i.stock < i.threshold);
+        if (lowStockItems.length === 0) {
+          return { text: "All items are sufficiently stocked. No low stock items currently." };
+        }
+        let responseText = `Here are the low stock items:\n`;
+        lowStockItems.forEach(item => {
+          const status = item.stock < item.threshold / 2 ? "Critical 🔴" : "Low 🚨";
+          responseText += `- ${item.item} (${item.category}): ${item.stock} left, Status: ${status}\n`;
+        });
+
+        // Create visual list
+        const ul = document.createElement("ul");
+        ul.className = "list-disc list-inside mt-2";
+        lowStockItems.forEach(item => {
+          const status = item.stock < item.threshold / 2 ? "Critical 🔴" : "Low 🚨";
+          const li = document.createElement("li");
+          li.innerHTML = `<strong>${item.item}</strong> - ${item.category} - Stock: ${item.stock} - Status: ${status}`;
+          ul.appendChild(li);
+        });
+
+        return { text: responseText, visual: ul };
+      }
+
+      if (text.includes("hello") || text.includes("hi")) {
+        return { text: "Hi there! How can I assist you with your inventory today?" };
+      }
+
+      if (text.includes("help")) {
+        return {
+          text:
+            "You can ask me things like:\n- Show me low stock items\n- What items are critical?\n- Hello"
+        };
+      }
+
+      return {
+        text:
+          "Sorry, I didn't understand that. Try asking about low stock items or type 'help' for assistance."
+      };
+    }
+
+    // Add message to chat
+    function addMessage(from, text, visual) {
+      const bubble = createChatBubble(from, text, visual);
+      chatMessages.appendChild(bubble);
+      scrollChatToBottom();
+    }
+
+    // Handle send message
+    function handleSend() {
+      const input = chatInput.value.trim();
+      if (!input) return;
+      addMessage("user", input);
+      chatInput.value = "";
+      chatInput.focus();
+
+      // Simulate bot typing delay
+      setTimeout(() => {
+        const botResponse = getBotResponse(input);
+        addMessage("bot", botResponse.text, botResponse.visual);
+      }, 700);
+    }
+
+    // Populate inventory table
+    function populateTable() {
+      inventoryTableBody.innerHTML = "";
+      inventoryData.forEach(item => {
+        const tr = document.createElement("tr");
+        const isLow = item.stock < item.threshold;
+        const isCritical = item.stock < item.threshold / 2;
+        tr.className = `border-t ${
+          isLow ? "bg-pink-100 bg-opacity-40" : "bg-white bg-opacity-10"
+        } hover:bg-pink-200 hover:bg-opacity-50 transition`;
+
+        tr.innerHTML = `
+          <td class="px-6 py-4 font-semibold">${item.item}</td>
+          <td class="px-6 py-4">${item.category}</td>
+          <td class="px-6 py-4">${item.stock}</td>
+          <td class="px-6 py-4">${item.threshold}</td>
+          <td class="px-6 py-4 font-bold">
+            ${
+              isCritical
+                ? '<span class="text-red-600 flex items-center gap-1">Critical <span aria-label="red circle">🔴</span></span>'
+                : isLow
+                ? '<span class="text-orange-600 flex items-center gap-1">Low <span aria-label="warning">🚨</span></span>'
+                : '<span class="text-green-600">OK</span>'
+            }
+          </td>
+        `;
+        inventoryTableBody.appendChild(tr);
+      });
+    }
+
+    // Initialize charts
+    function initCharts() {
+      // Bar Chart Data
+      const lowStockItems = inventoryData.filter(i => i.stock < i.threshold);
+      const barData = lowStockItems.map(item => ({
+        name: item.item,
+        Stock: item.stock,
+        Threshold: item.threshold
+      }));
+
+      // Pie Chart Data
+      const categoryCount = {};
+      lowStockItems.forEach(item => {
+        categoryCount[item.category] = (categoryCount[item.category] || 0) + 1;
+      });
+      const pieData = Object.entries(categoryCount).map(([name, value]) => ({ name, value }));
+
+      // Line Chart Data (simulate avg stock last 7 days)
+      const days = 7;
+      const today = new Date();
+      function formatDate(d) {
+        return `${d.getMonth() + 1}/${d.getDate()}`;
+      }
+      const lineData = [];
+      for (let i = days - 1; i >= 0; i--) {
+        const date = new Date(today);
+        date.setDate(today.getDate() - i);
+        const avgStock =
+          lowStockItems.length > 0
+            ? Math.max(
+                0,
+                Math.round(
+                  lowStockItems.reduce((sum, item) => {
+                    const fluctuation = Math.floor(Math.random() * 5) - 2;
+                    return sum + Math.max(0, item.stock + fluctuation);
+                  }, 0) / lowStockItems.length
+                )
+              )
+            : 0;
+        lineData.push({ date: formatDate(date), avgStock });
+      }
+
+      // Destroy previous charts if exist
+      if (barChart) barChart.destroy();
+      if (pieChart) pieChart.destroy();
+      if (lineChart) lineChart.destroy();
+
+      // Bar Chart
+      const barCtx = document.getElementById("bar-chart").getContext("2d");
+      barChart = new Chart(barCtx, {
+        type: "bar",
+        data: {
+          labels: barData.map(d => d.name),
+          datasets: [
+            {
+              label: "Stock",
+              data: barData.map(d => d.Stock),
+              backgroundColor: "#db2777", // pink-600
+              borderRadius: 10,
+            },
+            {
+              label: "Threshold",
+              data: barData.map(d => d.Threshold),
+              backgroundColor: "#fbbf24", // yellow-400
+              borderRadius: 10,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: "top", labels: { color: "#831843" } },
+            tooltip: { mode: "index", intersect: false }
+          },
+          scales: {
+            x: { stacked: false, ticks: { color: "#831843" } },
+            y: { beginAtZero: true, ticks: { color: "#831843" } }
+          }
+        }
+      });
+
+      // Pie Chart
+      const pieCtx = document.getElementById("pie-chart").getContext("2d");
+      pieChart = new Chart(pieCtx, {
+        type: "pie",
+        data: {
+          labels: pieData.map(d => d.name),
+          datasets: [{
+            data: pieData.map(d => d.value),
+            backgroundColor: pieData.map(d => categoryColors[d.name] || categoryColors.Other),
+            hoverOffset: 20
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: "bottom", labels: { color: "#831843" } },
+            tooltip: { enabled: true }
+          }
+        }
+      });
+
+      // Line Chart
+      const lineCtx = document.getElementById("line-chart").getContext("2d");
+      lineChart = new Chart(lineCtx, {
+        type: "line",
+        data: {
+          labels: lineData.map(d => d.date),
+          datasets: [{
+            label: "Avg Stock",
+            data: lineData.map(d => d.avgStock),
+            borderColor: "#db2777",
+            backgroundColor: "rgba(219, 39, 119, 0.2)",
+            fill: true,
+            tension: 0.3,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            borderWidth: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: "top", labels: { color: "#831843" } },
+            tooltip: { mode: "index", intersect: false }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { color: "#831843" } },
+            x: { ticks: { color: "#831843" } }
+          }
+        }
+      });
+    }
+
+    // Initialize app
+    function init() {
+      addMessage("bot", "Hello! Ask me about low stock items in your mart.");
+      populateTable();
+      initCharts();
+    }
+
+    // Event listeners
+    chatSend.addEventListener("click", handleSend);
+    chatInput.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
+    });
+
+    // Start
+    init();
+  </script>
+</body>
+</html>

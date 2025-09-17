@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mart Inventory - Login</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Smooth fade in/out */
+    .page {
+      transition: opacity 0.4s ease;
+    }
+    .hidden {
+      opacity: 0;
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-tr from-pink-400 via-purple-500 to-indigo-600 min-h-screen flex items-center justify-center font-sans">
+
+  <!-- LOGIN PAGE -->
+  <section id="login-page" class="page max-w-md w-full p-10 bg-white bg-opacity-90 backdrop-blur-md rounded-3xl shadow-2xl flex flex-col justify-center">
+    <h2 class="text-4xl font-extrabold text-center text-pink-600 mb-8 drop-shadow-lg">Welcome Back!</h2>
+    <form id="login-form" class="space-y-6">
+      <div>
+        <label for="login-username" class="block text-pink-700 font-semibold mb-2">Username</label>
+        <input id="login-username" type="text" autocomplete="username" placeholder="Your username" required
+          class="w-full px-5 py-3 rounded-3xl border-2 border-pink-300 focus:outline-none focus:ring-4 focus:ring-pink-400 transition" />
+      </div>
+      <div>
+        <label for="login-password" class="block text-pink-700 font-semibold mb-2">Password</label>
+        <input id="login-password" type="password" autocomplete="current-password" placeholder="Your password" required
+          class="w-full px-5 py-3 rounded-3xl border-2 border-pink-300 focus:outline-none focus:ring-4 focus:ring-pink-400 transition" />
+      </div>
+      <p id="login-error" class="text-red-600 font-semibold text-center hidden"></p>
+      <button type="submit"
+        class="w-full bg-pink-600 hover:bg-pink-700 text-white font-extrabold py-3 rounded-3xl shadow-lg transition duration-300">
+        Log In
+      </button>
+    </form>
+    <p class="mt-6 text-center text-pink-700 font-semibold">
+      Don't have an account? 
+      <a href="signup.html" class="text-indigo-700 hover:text-indigo-900 font-bold underline">Sign Up</a>
+    </p>
+  </section>
+
+  <script>
+    const loginForm = document.getElementById("login-form");
+    const loginError = document.getElementById("login-error");
+
+    loginForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const username = loginForm["login-username"].value.trim();
+      const password = loginForm["login-password"].value.trim();
+      if (!username || !password) {
+        loginError.textContent = "Please enter username and password";
+        loginError.classList.remove("hidden");
+        return;
+      }
+      loginError.classList.add("hidden");
+      // For demo, accept any username/password and redirect to dashboard
+      window.location.href = "dashboard.html";
+    });
+  </script>
+</body>
+</html>
